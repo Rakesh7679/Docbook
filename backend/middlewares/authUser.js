@@ -19,11 +19,17 @@ const authUser = async (req, res, next) => {
 
         next();
     } catch (error) {
-        console.log(error);
-        res.status(500).json({
+        if (error instanceof jwt.JsonWebTokenError) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid or expired token",
+            });
+        }
+
+        console.error("AuthUser middleware error:", error);
+        return res.status(500).json({
             success: false,
             message: "Internal server error",
-            error: error.message,
         });
     }
 };

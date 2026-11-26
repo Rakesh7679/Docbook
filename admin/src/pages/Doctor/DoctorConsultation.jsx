@@ -25,10 +25,12 @@ const DoctorConsultation = () => {
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
   const [remoteVideoOff, setRemoteVideoOff] = useState(false);
+  const [needsAudioPermission, setNeedsAudioPermission] = useState(false);
   const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
 
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
   const peerConnectionRef = useRef(null);
   const socketRef = useRef(null);
   const localStreamRef = useRef(null);
@@ -185,9 +187,18 @@ const DoctorConsultation = () => {
     });
 
     pc.ontrack = (event) => {
-      if (remoteVideoRef.current && event.streams[0]) {
-        remoteVideoRef.current.srcObject = event.streams[0];
-        remoteVideoRef.current.play().catch(err => console.log('Remote stream play error:', err));
+      const remoteStream = event.streams[0];
+      if (remoteStream) {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = remoteStream;
+          remoteVideoRef.current.play().catch(err => console.error('Remote video playback error:', err));
+        }
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.srcObject = remoteStream;
+          remoteAudioRef.current.play()
+            .then(() => setNeedsAudioPermission(false))
+            .catch(() => setNeedsAudioPermission(true));
+        }
         setPeerConnected(true);
         setCallStatus('Consultation in progress');
       }
@@ -217,6 +228,19 @@ const DoctorConsultation = () => {
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     socket.emit('send-answer', { roomId, answer });
+  };
+
+  const enableRemoteAudio = async () => {
+    const remoteAudio = remoteAudioRef.current;
+    if (!remoteAudio) return;
+
+    try {
+      await remoteAudio.play();
+      setNeedsAudioPermission(false);
+    } catch (error) {
+      console.error('Remote audio playback error:', error);
+      toast.error('Unable to play call audio. Check your browser audio settings.');
+    }
   };
 
   const toggleMuteAudio = () => {
@@ -311,6 +335,7 @@ const DoctorConsultation = () => {
           <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-full border border-slate-700 text-xs font-medium">
             <span className={`w-2.5 h-2.5 rounded-full ${peerConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
             <span>{callStatus}</span>
+            {remoteAudioMuted && <span className="text-red-300">Patient muted</span>}
           </div>
         </div>
       </div>
@@ -322,8 +347,10 @@ const DoctorConsultation = () => {
           ref={remoteVideoRef}
           autoPlay
           playsInline
+          muted
           className={`w-full h-full object-cover rounded-xl ${remoteVideoOff ? 'hidden' : 'block'}`}
         />
+        <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
         {/* Remote Placeholder */}
         {(!peerConnected || remoteVideoOff) && (
@@ -363,6 +390,14 @@ const DoctorConsultation = () => {
 
       {/* Control Bar Footer */}
       <div className="bg-slate-800/90 border-t border-slate-700 p-4 flex items-center justify-center gap-6">
+        {needsAudioPermission && (
+          <button
+            onClick={enableRemoteAudio}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full"
+          >
+            Enable call audio
+          </button>
+        )}
         <button
           onClick={toggleMuteAudio}
           className={`w-12 h-12 rounded-full flex items-center justify-center text-xl transition-all shadow-lg ${

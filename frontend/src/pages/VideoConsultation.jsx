@@ -24,9 +24,11 @@ const VideoConsultation = () => {
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
   const [remoteVideoOff, setRemoteVideoOff] = useState(false);
+  const [needsAudioPermission, setNeedsAudioPermission] = useState(false);
 
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
   const peerConnectionRef = useRef(null);
   const socketRef = useRef(null);
   const localStreamRef = useRef(null);
@@ -98,15 +100,13 @@ const VideoConsultation = () => {
         });
       });
 
-      socket.on('user-joined', async ({ socketId, userName, role }) => {
+      socket.on('user-joined', ({ userName, role }) => {
         toast.info(`${userName} (${role}) has joined the consultation`);
         setCallStatus(`Doctor connected (${userName})`);
-        createOffer(socket, consultation.roomId);
       });
 
       socket.on('existing-participants', () => {
         setCallStatus('Doctor is in the room. Connecting WebRTC...');
-        createOffer(socket, consultation.roomId);
       });
 
       socket.on('receive-offer', async ({ offer }) => {
@@ -183,9 +183,18 @@ const VideoConsultation = () => {
     });
 
     pc.ontrack = (event) => {
-      if (remoteVideoRef.current && event.streams[0]) {
-        remoteVideoRef.current.srcObject = event.streams[0];
-        remoteVideoRef.current.play().catch(err => console.log('Remote stream play error:', err));
+      const remoteStream = event.streams[0];
+      if (remoteStream) {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = remoteStream;
+          remoteVideoRef.current.play().catch(err => console.error('Remote video playback error:', err));
+        }
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.srcObject = remoteStream;
+          remoteAudioRef.current.play()
+            .then(() => setNeedsAudioPermission(false))
+            .catch(() => setNeedsAudioPermission(true));
+        }
         setPeerConnected(true);
         setCallStatus('Consultation in progress');
       }
@@ -211,13 +220,6 @@ const VideoConsultation = () => {
     return pc;
   };
 
-  const createOffer = async (socket, roomId) => {
-    const pc = createPeerConnection(socket, roomId);
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    socket.emit('send-offer', { roomId, offer });
-  };
-
   const handleReceiveOffer = async (socket, roomId, offer) => {
     const pc = createPeerConnection(socket, roomId);
     await pc.setRemoteDescription(new RTCSessionDescription(offer));
@@ -225,6 +227,19 @@ const VideoConsultation = () => {
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     socket.emit('send-answer', { roomId, answer });
+  };
+
+  const enableRemoteAudio = async () => {
+    const remoteAudio = remoteAudioRef.current;
+    if (!remoteAudio) return;
+
+    try {
+      await remoteAudio.play();
+      setNeedsAudioPermission(false);
+    } catch (error) {
+      console.error('Remote audio playback error:', error);
+      toast.error('Unable to play call audio. Check your browser audio settings.');
+    }
   };
 
   const toggleMuteAudio = () => {
@@ -320,8 +335,10 @@ const VideoConsultation = () => {
           ref={remoteVideoRef}
           autoPlay
           playsInline
+          muted
           className={`w-full h-full object-cover rounded-xl ${remoteVideoOff ? 'hidden' : 'block'}`}
         />
+        <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
         {/* Remote Video Placeholder when Doctor is connecting or video off */}
         {(!peerConnected || remoteVideoOff) && (
@@ -366,6 +383,14 @@ const VideoConsultation = () => {
 
       {/* Control Bar Footer */}
       <div className="bg-slate-800/90 border-t border-slate-700 p-4 flex items-center justify-center gap-6">
+        {needsAudioPermission && (
+          <button
+            onClick={enableRemoteAudio}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full"
+          >
+            Enable call audio
+          </button>
+        )}
         {/* Mute Mic Button */}
         <button
           onClick={toggleMuteAudio}

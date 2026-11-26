@@ -30,6 +30,8 @@ const Appoinment = () => {
 
   const getAvailableSlots = async () => {
     setDocSlots([])
+    if (!docInfo) return
+
     let today = new Date()
     for(let i=0;i<7;i++){
       let currentDate =new Date(today)
@@ -58,7 +60,8 @@ const Appoinment = () => {
 
         let slotDate = day + '-' + month + '-' + year;
         let slotTime = formattedTime;
-        const isSlotAvailable = docInfo.slots_booked[slotDate] && docInfo.slots_booked[slotDate].includes(slotTime) ? false : true;
+        const bookedSlots = docInfo.slots_booked?.[slotDate] ?? []
+        const isSlotAvailable = !bookedSlots.includes(slotTime)
 
         // Fix: Add slot only if it is available
         if (isSlotAvailable) {

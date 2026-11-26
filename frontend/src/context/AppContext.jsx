@@ -60,6 +60,14 @@ const AppContextProvider = (props) => {
             }
 
         } catch (error) {
+            if (error.response?.status === 401) {
+                localStorage.removeItem('token')
+                setToken(false)
+                setUserData(false)
+                toast.info("Your session expired. Please log in again.")
+                return
+            }
+
             toast.error("Something went wrong while fetching user data")
             console.log(error)
 
