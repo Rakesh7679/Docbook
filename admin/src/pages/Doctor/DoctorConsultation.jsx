@@ -305,7 +305,7 @@ const DoctorConsultation = () => {
   };
 
   return (
-    <div className="w-full max-w-6xl m-5 bg-slate-900 text-white rounded-2xl overflow-hidden flex flex-col shadow-2xl min-h-[82vh]">
+    <div className="flex-1 min-w-0 h-[calc(100dvh-68px)] min-h-0 p-3 sm:p-4 bg-slate-900 text-white rounded-2xl overflow-hidden flex flex-col shadow-2xl">
       {/* Top Header Bar */}
       <div className="bg-slate-800/90 border-b border-slate-700 p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -341,7 +341,7 @@ const DoctorConsultation = () => {
       </div>
 
       {/* Main Video Grid */}
-      <div className="flex-1 relative bg-black flex items-center justify-center p-2 min-h-[420px]">
+      <div className="flex-1 relative bg-black flex items-center justify-center p-2 min-h-0">
         {/* Remote Video (Patient) */}
         <video
           ref={remoteVideoRef}
